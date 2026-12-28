@@ -1,8 +1,10 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MindPort · AI 身份卡</title><link rel="stylesheet" href="style.css"><script type="module" src="app.js"></script></head>
+<html lang="zh-CN" data-mode="online"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>MindPort · AI 身份卡</title><link rel="icon" href="data:,"><link rel="stylesheet" href="style.css"><script type="module" src="app.js"></script></head>
 <body>
-<header><strong><i>Ｍ</i> MindPort</strong><span>●　仅保存在本机</span></header>
+<header><strong><i>Ｍ</i> MindPort</strong><span class="localOnly">●　仅保存在本机</span><span class="onlineOnly">在线版 · 仅存于此浏览器</span></header>
+<p id="storageError" role="alert" hidden></p>
 <main>
 <aside>
 <div class="passport"><small>MINDPORT　 /　 AI ID</small><h1>我的身份卡</h1><svg viewBox="0 0 280 110" aria-hidden="true"></svg><div><span id="count"></span><b id="rev"></b></div></div>
@@ -13,12 +15,59 @@
 <dialog><b>导入修改建议</b><p>粘贴 AI 返回的 JSON，或从文件读取。导入后请核对待审核栏目。</p>
 <textarea id="paste" placeholder="粘贴 JSON 内容" aria-label="提案 JSON"></textarea>
 <p id="error"></p><div class="pair"><button id="cancel">取消</button><button id="upload">选文件</button><button class="primary" id="submit">导入</button></div></dialog>
-<p>勾选范围仅用于复制和导出。MCP 的读取范围由客户端配置决定。</p>
+<div class="guide shareGuide">
+<p>这里勾选的栏目用于手动分享、记忆压缩和<a href="#context">生成任务上下文</a>。</p>
+<p class="localOnly">想让已连接的 AI 自行读取？<br><a href="#access">设置 MCP 权限 →</a></p>
+<p class="onlineOnly">卡片只保存在当前浏览器。换设备或清除网站数据前，请勾选需要备份的栏目并导出 JSON。需要 MCP？<a href="https://github.com/gddmj/MindPort#readme" target="_blank" rel="noopener noreferrer">获取本地版 ↗</a></p>
+</div>
 </aside>
 <section>
-<nav><button class="active">编辑卡片</button><button>待审核 <b id="badge">0</b></button><button>版本历史</button></nav>
+<nav><button class="active">编辑卡片</button><button>待审核 <b id="badge">0</b></button><button>版本历史</button><button>MCP 权限</button><button>记忆工坊</button></nav>
+<div id="studio" hidden>
+<div class="modes"><button>原子记忆</button><button>记忆压缩</button><button>任务上下文</button></div>
+<div id="library">
+<div class="line"><input id="search" placeholder="搜索记忆或标签" aria-label="搜索记忆或标签"><select id="filter" aria-label="按栏目筛选"><option value="">全部栏目</option></select><button id="create" class="primary">新增</button></div>
+<p id="stats"></p><div id="items"></div><button id="more">显示更多</button>
+</div>
+<div id="compress" hidden>
+<p>仅处理分享区勾选的栏目。合并同栏重复项，精简常见偏好句式。检查对比后，可下载副本或提交审核。</p>
+<div id="metrics"></div><div class="actions"><button id="smallFile">下载精简 JSON</button><button class="primary" id="review">提交压缩提案</button></div>
+<div id="diff"></div>
+</div>
+<div id="taskPanel" hidden>
+<h3>为这次提问挑选相关记忆</h3>
+<p>输入任务后，MindPort 从勾选的栏目中筛选整条记忆，生成一段可粘贴给 AI 的背景说明。这个操作只在本机预览，不会修改身份卡或自动发送。</p>
+<details class="guide"><summary>怎么用？查看步骤与示例</summary>
+<ol><li>在分享区勾选想提供的栏目，例如「长期记忆」。如需包含协作限制，也勾选「协作要求」。</li>
+<li>输入具体任务，例如「帮我安排一次周末两日游」。设置 Token 预算，数值越小，能放入的记忆通常越少。</li>
+<li>点击「生成上下文」。系统优先放入协作要求，再按关键词和主题匹配记忆。展开结果下方的说明可查看取舍原因。</li>
+<li>检查结果，点击「复制上下文」，将它和你的问题一起粘贴给 AI。复制内容只含背景，不含问题。</li></ol>
+<p>例如，「长期记忆」里有两条记录，分别是「周末出游喜欢坐高铁」和「做饭偏爱清淡口味」。规划周末两日游时，系统会选出高铁偏好，省略做饭口味。预算只估算正文，实际 Token 数因模型而异。</p>
+</details>
+<textarea id="task" maxlength="500" placeholder="例如，帮我安排一次周末两日游" aria-label="当前任务"></textarea>
+<div class="line"><label>Token 预算 <input id="budget" type="number" min="50" max="16000" value="800"></label><button id="generate" class="primary">生成上下文</button></div>
+<div id="result" aria-live="polite"></div>
+</div></div>
+<dialog id="editAtom"><b>编辑记忆</b><select id="category" aria-label="记忆栏目"></select><textarea id="atomText" maxlength="16000" aria-label="记忆内容"></textarea>
+<p>每行一条记忆。可在需要拆分的位置换行，请将限制条件与对应事项放在同一行。</p>
+<div class="actions"><button id="cancelAtom">取消</button><button id="split">按句拆分</button><button id="saveAtom" class="primary">保存记忆</button></div></dialog>
 <div id="editor"><div id="form"></div><footer><span id="dirty"></span><button class="primary" id="save">保存更改</button></footer></div>
 <div id="queue" hidden></div><div id="history" hidden></div>
+<div id="access" hidden>
+<h3>允许 AI 通过 MCP 读取哪些栏目？</h3>
+<p>勾选允许读取的栏目，点击「保存权限」，看到「已保存」后，下次调用就会生效。这里的设置独立于手动分享区。</p>
+<details class="guide"><summary>如何连接 AI 并验证权限？</summary>
+<ol><li>在支持本地 MCP 的 AI 客户端中添加一个 stdio 服务。命令填 <code>node</code>，参数填项目目录下 <code>mcp.js</code> 的完整路径。保存并重启该服务。</li>
+<li>回到此页，只勾选需要开放的栏目并保存。设置适用于共用这张卡的所有客户端。若客户端配置了 <code>MINDPORT_FIELDS</code>，只能读取两边都允许的栏目。</li>
+<li>对 AI 说「调用 read_identity，只告诉我返回了哪些栏目」。核对栏目后，可让它「调用 get_context，为周末两日游提取 300 tokens 以内的相关背景」。</li>
+<li>要停止共享，点击「全部关闭」再点「保存权限」。这不会撤回已经发送的信息。</li></ol>
+<p>还没连接 MCP？也可以<a href="#context">手动生成任务上下文</a>，复制到任意聊天窗口。</p>
+</details>
+<div id="permissions" inert></div>
+<p id="scope" role="status">正在加载权限…</p>
+<div class="actions"><button id="none">全部关闭</button><button id="defaults">恢复默认</button><button id="reload">重新加载权限</button><button class="primary" id="apply" disabled>保存权限</button></div>
+<article><b>保存后，下次调用生效</b><p>关闭栏目后，AI 无法再通过 MCP 读取该栏或提交新的修改建议。已发送的内容无法撤回。所有新提案仍需你审核。</p><p>这里控制 AI 可以获取的信息。是否记入长期记忆，取决于你使用的 AI 客户端。</p></article>
+</div>
 </section>
 </main><output hidden></output>
 </body></html>

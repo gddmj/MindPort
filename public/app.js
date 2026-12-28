@@ -1,3 +1,6 @@
+import {studio} from './studio.js'
+const online=document.documentElement.dataset.mode==='online'
+const browserCard=online?(await import('./browser.js')).browserCard:null
 const $=s=>document.querySelector(s)
 const labels={
   profile:['个人画像','希望 AI 怎样称呼你？你在学习什么？'],
@@ -46,7 +49,50 @@ function update(){
   $('#dirty').textContent=dirty()?'有未保存的更改':'已与本地版本同步'
   $('#count').textContent=keys.filter(k=>inputs[k].value.trim()).length+' / 6 栏已填写'
 }
-window.onbeforeunload=e=>{if(data&&dirty()){e.preventDefault();e.returnValue=true}}
+let access
+const boxes={}
+const hints={profile:'背景、学习方向和技术水平',preferences:'表达方式、学习和工作习惯',rules:'协作边界和验证要求',memory:'长期保留的经验和决定',projects:'技术栈、项目进度和文件位置',handoff:'未完成的任务和下一步'}
+for(const k of keys){
+  const label=add($('#permissions'),'label')
+  const box=boxes[k]=add(label,'input')
+  box.type='checkbox'
+  box.value=k
+  box.onchange=showScope
+  label.append(labels[k][0])
+  add(label,'small',hints[k])
+}
+const selected=()=>keys.filter(k=>boxes[k].checked)
+const changed=()=>access&&keys.some(k=>boxes[k].checked!==access.allowed.includes(k))
+function showScope(){
+  const n=selected().length
+  $('#scope').textContent=(changed()?'尚未保存 · ':'已保存 · ')+(n?'开放 '+n+' / 6 栏':'不共享任何栏目')
+  $('#apply').disabled=!changed()
+}
+function choose(list){
+  for(const k of keys) boxes[k].checked=list.includes(k)
+  showScope()
+}
+async function permissions(save=false){
+  const panel=$('#access')
+  if(panel.inert)return
+  panel.inert=true
+  try{
+    const r=await fetch('/access',{method:save?'POST':'GET',headers:{'X-MindPort':'local'},
+      body:save?JSON.stringify({version:access.version,allowed:selected()}):undefined})
+    const result=await r.json()
+    if(!r.ok) throw Error(result.error)
+    access=result
+    $('#permissions').inert=false
+    choose(access.allowed)
+    if(save)toast('MCP 权限已保存')
+  }catch(e){$('#scope').textContent='权限未同步 · '+e.message}
+  finally{panel.inert=false}
+}
+$('#none').onclick=()=>access&&choose([])
+$('#defaults').onclick=()=>access&&choose(['preferences','handoff'])
+$('#reload').onclick=()=>permissions()
+$('#apply').onclick=()=>permissions(true)
+window.onbeforeunload=e=>{if((data&&dirty())||changed()){e.preventDefault();e.returnValue=true}}
 let pending=Promise.resolve()
 function sync(body){
   pending=pending.then(()=>request(body))
@@ -56,9 +102,14 @@ async function request(body){
   if(body) $('main').inert=true
   try{
     if(body && body.action!=='save' && dirty()) throw Error('请先保存编辑内容')
-    const r=await fetch('/card',{method:body?'POST':'GET',headers:{'X-MindPort':'local'},body:JSON.stringify(body)})
-    const next=await r.json()
-    if(!r.ok) throw Error(next.error)
+    let next
+    if(online)next=await browserCard(body)
+    else{
+      const r=await fetch('/card',{method:body?'POST':'GET',headers:{'X-MindPort':'local'},body:JSON.stringify(body)})
+      next=await r.json()
+      if(!r.ok) throw Error(next.error)
+    }
+    $('#storageError').hidden=true
     if(!body && data && (dirty()||next.revision!==data.revision)){
       if(next.revision!==data.revision) toast('其他页面已更新，请保留草稿并刷新')
       return
@@ -70,15 +121,19 @@ async function request(body){
     $('#badge').textContent=data.pending.length
     update()
     render()
+    refreshStudio()
     if(body) toast(body.action==='propose'?'已加入待审核':'已更新')
     return true
-  }catch(e){toast(e.message);$('#error').textContent=e.message;return false}finally{$('main').inert=false}
+  }catch(e){
+    if(!data){$('#storageError').hidden=false;$('#storageError').textContent='未能加载卡片，请检查浏览器存储或本地服务后刷新。'}
+    toast(e.message);$('#error').textContent=e.message;return false
+  }finally{$('main').inert=!data}
 }
 function render(){
   const queue=$('#queue'),history=$('#history')
   queue.replaceChildren()
   history.replaceChildren()
-  if(!data.pending.length) add(queue,'p','暂无提案。AI 通过 MCP 提交或你导入 JSON 后，修改会显示在这里。')
+  if(!data.pending.length) add(queue,'p',online?'暂无提案。导入 JSON 或提交记忆压缩建议后，在这里审核。':'暂无提案。AI 通过 MCP 提交或你导入 JSON 后，修改会显示在这里。')
   for(const p of data.pending){
     const item=add(queue,'article')
     add(item,'b',p.source+' · 基于 v'+p.base+' · '+p.created+' UTC')
@@ -106,11 +161,17 @@ function render(){
 }
 const tabs=[...document.querySelectorAll('nav button')]
 tabs.forEach((btn,i)=>btn.onclick=()=>{
+  if(online&&i===3)return
   tabs.forEach((el,j)=>el.classList.toggle('active',i===j))
-  ;['#editor','#queue','#history'].forEach((id,j)=>$(id).hidden=i!==j)
+  ;['#editor','#queue','#history','#access','#studio'].forEach((id,j)=>$(id).hidden=i!==j)
+  if(i===4)refreshStudio()
+  if(i===3&&!changed())permissions()
   sync()
 })
-window.addEventListener('focus',()=>sync())
+window.addEventListener('focus',()=>{
+  sync()
+  if(!$('#access').hidden&&!changed())permissions()
+})
 $('#save').onclick=()=>sync({action:'save',base:data.revision,patch:Object.fromEntries(keys.map(k=>[k,inputs[k].value]))})
 function share(){
   const card=Object.fromEntries(keys.filter(k=>checks[k].checked).map(k=>[k,inputs[k].value]))
@@ -161,4 +222,27 @@ $('#submit').onclick=async()=>{
     tabs[1].click()
   }catch(e){$('#error').textContent=e.message}
 }
+const refreshStudio=studio({$,add,toast,sync,dirty,checks,state:()=>data,showQueue:()=>tabs[1].click()})
 await sync()
+function openGuide(hash,expand=false){
+  if(online&&hash==='#access')return toast('MCP 权限仅在本地版提供')
+  if(hash==='#studio')return tabs[4].click()
+  if(!['#access','#context'].includes(hash))return
+  const isAccess=hash==='#access'
+  tabs[isAccess?3:4].click()
+  if(!isAccess)$('#studio .modes button:last-child').click()
+  const guide=$(isAccess?'#access .guide':'#taskPanel .guide')
+  if(expand)guide.open=true
+  guide.querySelector('summary').focus({preventScroll:true})
+  $('nav').scrollIntoView({block:'start'})
+}
+for(const link of document.querySelectorAll('.guide a')){
+  link.onclick=e=>{
+    if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return
+    e.preventDefault()
+    if(location.hash!==link.hash)history.pushState(null,'',link.hash)
+    openGuide(link.hash,true)
+  }
+}
+window.addEventListener('hashchange',()=>openGuide(location.hash))
+openGuide(location.hash)
