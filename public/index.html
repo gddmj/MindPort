@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MindPort · AI 身份卡</title><link rel="stylesheet" href="style.css"><script type="module" src="app.js"></script></head>
+<body>
+<header><strong><i>Ｍ</i> MindPort</strong><span>●　仅保存在本机</span></header>
+<main>
+<aside>
+<div class="passport"><small>MINDPORT　 /　 AI ID</small><h1>我的身份卡</h1><svg viewBox="0 0 280 110" aria-hidden="true"></svg><div><span id="count"></span><b id="rev"></b></div></div>
+<h3>选择要分享的栏目</h3><div id="choices"></div>
+<button class="primary" id="copy">复制给 AI</button>
+<div class="pair"><button id="json">导出 JSON</button><button id="import">导入提案</button></div>
+<input type="file" id="file" accept=".json" hidden>
+<dialog><b>导入修改建议</b><p>粘贴 AI 返回的 JSON，或从文件读取。导入后请核对待审核栏目。</p>
+<textarea id="paste" placeholder="粘贴 JSON 内容" aria-label="提案 JSON"></textarea>
+<p id="error"></p><div class="pair"><button id="cancel">取消</button><button id="upload">选文件</button><button class="primary" id="submit">导入</button></div></dialog>
+<p>勾选范围仅用于复制和导出。MCP 的读取范围由客户端配置决定。</p>
+</aside>
+<section>
+<nav><button class="active">编辑卡片</button><button>待审核 <b id="badge">0</b></button><button>版本历史</button></nav>
+<div id="editor"><div id="form"></div><footer><span id="dirty"></span><button class="primary" id="save">保存更改</button></footer></div>
+<div id="queue" hidden></div><div id="history" hidden></div>
+</section>
+</main><output hidden></output>
+</body></html>
