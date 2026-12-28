@@ -7,6 +7,10 @@
 !/public/
 !/public/index.html
 !/public/app.js
+!/public/browser.js
+!/.github/workflows/pages.yml
+!/public/engine.js
+!/public/studio.js
 !/public/style.css
 !/.github/
 !/.github/workflows/
