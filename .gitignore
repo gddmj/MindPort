@@ -1,0 +1,14 @@
+*
+!/.gitignore
+!/package.json
+!/README.md
+!/*.js
+!/start.cmd
+!/public/
+!/public/index.html
+!/public/app.js
+!/public/style.css
+!/.github/
+!/.github/workflows/
+!/.github/workflows/test.yml
+!/preview.png
