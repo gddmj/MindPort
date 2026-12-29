@@ -61,3 +61,71 @@ export async function browserCard(body){
     tx.onabort=()=>reject(failure??Error('读写失败，请检查浏览器存储空间'))
   })
 }
+
+export function makeConfig(client,input,fields,mode){
+  const path=input.trim().replace(/^"(.+)"$/,'$1').replaceAll('\\','/')
+  if(!fields.length)throw Error('请至少选择一个栏目。')
+  if(!/^(?:[a-z]:\/|\/)(?:[^/]+\/)*mcp\.js$/i.test(path)||/[\x00-\x1f\x7f"$]/.test(path))
+    throw Error('请填写以 mcp.js 结尾的本机绝对路径。')
+  const env={MINDPORT_FIELDS:fields.join(','),MINDPORT_READONLY:mode}
+  const server={command:'node',args:[path],env}
+  if(client==='codex')return [
+    '[mcp_servers.mindport]','command = "node"','args = '+JSON.stringify(server.args),
+    '','[mcp_servers.mindport.env]',
+    ...Object.entries(env).map(([k,v])=>k+' = '+JSON.stringify(v))
+  ].join('\n')
+  return JSON.stringify(client==='vscode'?{servers:{mindport:{type:'stdio',...server}}}:{mcpServers:{mindport:server}},null,2)
+}
+
+export function setupCenter(){
+  const el=id=>document.getElementById(id)
+  const client=el('client'),path=el('scriptPath'),mode=el('writeMode')
+  const copy=el('copyConfig'),download=el('downloadConfig'),preview=el('configText')
+  const help={
+    codex:'Codex · 将这两段 TOML 合并到用户目录下的 .codex/config.toml。Windows 默认位置为 %USERPROFILE%\\.codex\\config.toml，macOS 和 Linux 为 ~/.codex/config.toml。',
+    vscode:'VS Code · 在命令面板中运行 MCP: Open User Configuration，将 mindport 合并到 servers 对象。若只在一个项目使用，可选项目内的 .vscode/mcp.json，请勿提交个人路径。',
+    json:'通用 JSON · 适用于使用 mcpServers 的本地客户端。在客户端设置中打开 MCP 配置文件，将 mindport 合并到 mcpServers 对象。若只有表单，分别填写 command、args 与 env。'
+  }
+  const boxes=keys.map(k=>{
+    const label=document.createElement('label'),box=document.createElement('input')
+    box.type='checkbox'
+    box.value=k
+    label.append(box,titles[k])
+    el('clientFields').append(label)
+    return box
+  })
+  function update(){
+    const selected=boxes.filter(b=>b.checked).map(b=>b.value)
+    el('clientHelp').textContent=help[client.value]
+    el('clientScope').textContent='已选 '+selected.length+' / 6 栏 · '+(mode.value==='1'?'只读':'可提交提案，需人工批准')
+    copy.textContent='复制配置'
+    try{
+      preview.textContent=makeConfig(client.value,path.value,selected,mode.value)
+      copy.disabled=download.disabled=false
+    }catch(e){
+      preview.textContent=e.message
+      copy.disabled=download.disabled=true
+    }
+  }
+  function reset(){
+    for(const box of boxes)box.checked=['preferences','handoff'].includes(box.value)
+    mode.value='1'
+    update()
+  }
+  el('resetFields').onclick=reset
+  el('clearFields').onclick=()=>{for(const b of boxes)b.checked=false;update()}
+  for(const input of [client,path,mode,...boxes])input.addEventListener('input',update)
+  copy.onclick=async()=>{
+    try{await navigator.clipboard.writeText(preview.textContent);copy.textContent='已复制'}
+    catch{copy.textContent='请手动复制预览内容'}
+  }
+  download.onclick=()=>{
+    const link=document.createElement('a')
+    const toml=client.value==='codex'
+    link.download='mindport-'+client.value+(toml?'.toml':'.json')
+    link.href=URL.createObjectURL(new Blob([preview.textContent+'\n'],{type:toml?'text/plain':'application/json'}))
+    link.click()
+    setTimeout(()=>URL.revokeObjectURL(link.href),2000)
+  }
+  reset()
+}

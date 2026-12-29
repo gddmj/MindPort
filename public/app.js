@@ -1,6 +1,7 @@
 import {studio} from './studio.js'
 const online=document.documentElement.dataset.mode==='online'
-const browserCard=online?(await import('./browser.js')).browserCard:null
+const browserModule=online?await import('./browser.js'):null
+const browserCard=browserModule?.browserCard
 const $=s=>document.querySelector(s)
 const labels={
   profile:['个人画像','希望 AI 怎样称呼你？你在学习什么？'],
@@ -160,17 +161,20 @@ function render(){
   }
 }
 const tabs=[...document.querySelectorAll('nav button')]
+if(online){
+  tabs[3].textContent='MCP 配置中心'
+  browserModule.setupCenter()
+}
 tabs.forEach((btn,i)=>btn.onclick=()=>{
-  if(online&&i===3)return
   tabs.forEach((el,j)=>el.classList.toggle('active',i===j))
   ;['#editor','#queue','#history','#access','#studio'].forEach((id,j)=>$(id).hidden=i!==j)
   if(i===4)refreshStudio()
-  if(i===3&&!changed())permissions()
+  if(!online&&i===3&&!changed())permissions()
   sync()
 })
 window.addEventListener('focus',()=>{
   sync()
-  if(!$('#access').hidden&&!changed())permissions()
+  if(!online&&!$('#access').hidden&&!changed())permissions()
 })
 $('#save').onclick=()=>sync({action:'save',base:data.revision,patch:Object.fromEntries(keys.map(k=>[k,inputs[k].value]))})
 function share(){
@@ -225,13 +229,12 @@ $('#submit').onclick=async()=>{
 const refreshStudio=studio({$,add,toast,sync,dirty,checks,state:()=>data,showQueue:()=>tabs[1].click()})
 await sync()
 function openGuide(hash,expand=false){
-  if(online&&hash==='#access')return toast('MCP 权限仅在本地版提供')
   if(hash==='#studio')return tabs[4].click()
   if(!['#access','#context'].includes(hash))return
   const isAccess=hash==='#access'
   tabs[isAccess?3:4].click()
   if(!isAccess)$('#studio .modes button:last-child').click()
-  const guide=$(isAccess?'#access .guide':'#taskPanel .guide')
+  const guide=$(isAccess?(online?'#center .guide':'#access .localOnly .guide'):'#taskPanel .guide')
   if(expand)guide.open=true
   guide.querySelector('summary').focus({preventScroll:true})
   $('nav').scrollIntoView({block:'start'})

@@ -17,7 +17,19 @@ h1{font-size:26px;margin:8px 0 0}
 h3{margin:24px 0 12px;font-size:16px}
 #choices{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px}
 input{accent-color:#11604e;vertical-align:middle}
-html[data-mode=online] .localOnly,html[data-mode=online] nav button:nth-child(4),html[data-mode=local] .onlineOnly{display:none}
+html[data-mode=online] .localOnly,html[data-mode=local] .onlineOnly{display:none}
+#center .setup,#clientFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:15px 0}
+#center .setup{grid-template-columns:2fr 3fr;font-weight:600}
+.setup input,.setup select{display:block;width:100%;margin-top:7px}
+.setup input,#clientFields label{font:inherit;font-weight:400;border:1px solid #d5ded6;border-radius:10px;background:white;padding:11px;color:inherit}
+#clientFields label{cursor:pointer}
+#clientFields label:has(:checked){background:#e6f6e2;border-color:#66a182}
+#clientFields input{width:16px;height:16px;margin:0 8px 2px 0}
+#configText{background:#143831;color:#ddf5df;overflow-wrap:anywhere;font:13px/1.65 Consolas,monospace}
+#center code,#center p{overflow-wrap:anywhere}
+#center a{color:#085943}
+#clientScope{font-weight:600;color:#155645}
+@media(max-width:600px){#center .setup{grid-template-columns:minmax(0,1fr)}}
 #storageError{width:min(1080px,92%);margin:12px auto;color:#912817}
 .guide{border:1px solid #d5e2d9;border-radius:12px;padding:12px 15px;margin:14px 0;background:#edf4ee;color:#254c40;font-size:14px;line-height:1.7;overflow-wrap:anywhere}
 .guide p{margin:0;color:#39594e}

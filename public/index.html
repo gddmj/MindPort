@@ -18,7 +18,7 @@
 <div class="guide shareGuide">
 <p>这里勾选的栏目用于手动分享、记忆压缩和<a href="#context">生成任务上下文</a>。</p>
 <p class="localOnly">想让已连接的 AI 自行读取？<br><a href="#access">设置 MCP 权限 →</a></p>
-<p class="onlineOnly">卡片只保存在当前浏览器。换设备或清除网站数据前，请勾选需要备份的栏目并导出 JSON。需要 MCP？<a href="https://github.com/gddmj/MindPort#readme" target="_blank" rel="noopener noreferrer">获取本地版 ↗</a></p>
+<p class="onlineOnly">卡片只保存在当前浏览器。换设备或清除网站数据前，请勾选需要备份的栏目并导出 JSON。<br><a href="#access">打开 MCP 配置中心 →</a></p>
 </div>
 </aside>
 <section>
@@ -54,6 +54,41 @@
 <div id="editor"><div id="form"></div><footer><span id="dirty"></span><button class="primary" id="save">保存更改</button></footer></div>
 <div id="queue" hidden></div><div id="history" hidden></div>
 <div id="access" hidden>
+<div class="onlineOnly" id="center">
+<h3 tabindex="-1">MCP 配置中心</h3>
+<p>为一个本地 AI 客户端生成配置。在线版不会连接你的电脑，配置中不包含卡片内容。更换客户端时可分别设置权限。</p>
+<details class="guide"><summary>首次接入？先准备本地版和身份卡</summary>
+<ol><li>安装 <a href="https://nodejs.org/" target="_blank" rel="noopener noreferrer">Node.js 24 或更高版本</a>，<a href="https://github.com/gddmj/MindPort/archive/refs/heads/main.zip" target="_blank" rel="noopener noreferrer">下载 MindPort 源码</a>，解压到固定目录。确认目录中有 mcp.js 和 server.js。</li>
+<li>Windows 双击 start.cmd，或在该目录运行 <code>npm start</code>。在同一台电脑打开<a href="http://127.0.0.1:4173/#access" target="_blank" rel="noopener noreferrer">本地 MCP 权限页</a>，勾选允许共享的栏目并保存。</li>
+<li>在线版和本地版各有一张卡。如需迁移，在在线版勾选所需栏目并导出 JSON，在本地版点击「导入提案」，核对后批准。后续更新也需手动迁移。</li>
+<li>复制本地 <code>mcp.js</code> 的完整路径。Windows 可按住 Shift 右键文件选择「复制文件地址」，macOS 可在访达按 Option + Command + C。</li></ol>
+</details>
+<div class="setup">
+<label>01　选择客户端<select id="client"><option value="codex">Codex · TOML</option><option value="json">通用 mcpServers · JSON</option><option value="vscode">VS Code · JSON</option></select></label>
+<label>本地 mcp.js 绝对路径<input id="scriptPath" autocomplete="off" spellcheck="false" placeholder="如 D:/Tools/MindPort/mcp.js"></label>
+</div>
+<p id="pathNote">macOS / Linux 示例　<code>/home/user/MindPort/mcp.js</code>。请使用真实路径，网页无法检查本机文件。</p>
+<h3>02　分配客户端权限</h3>
+<div id="clientFields"></div>
+<div class="actions"><button id="resetFields">恢复默认</button><button id="clearFields">清空选择</button>
+<select id="writeMode" aria-label="客户端操作权限"><option value="1">只读</option><option value="0">读取并提交提案</option></select></div>
+<p id="clientScope" role="status"></p>
+<p>实际可读范围是这里与本地「MCP 权限」都勾选的栏目。提案需要在本地批准。清空选择不会撤销已安装的配置，停用请在客户端关闭该服务。</p>
+<h3>03　预览与下载</h3>
+<pre id="configText" tabindex="0"></pre>
+<div class="actions"><button id="copyConfig">复制配置</button><button id="downloadConfig" class="primary">下载配置</button></div>
+<article><b>04　安装并验证</b>
+<p id="clientHelp"></p>
+<p>先备份旧配置，只合并 MindPort 对应的条目。已有同名条目时替换该条，保留其他服务。保存后重启客户端的 MCP 服务或重新打开客户端。</p>
+<details class="guide"><summary>如何确认连接成功？</summary>
+<ol><li>请 AI「调用 read_identity，只列出 card 中的栏目名称，不要显示内容」。核对结果是否符合权限。</li>
+<li>请 AI「调用 get_context，任务为安排周末两日游，预算 300 tokens」。内容为空时，先确认本地卡片有相关记忆。</li>
+<li>如果允许提案，可请 AI「读取最新版本，保留原内容，在已授权的工作交接里追加一条测试提案」。到本地「待审核」核对后拒绝测试提案。</li></ol></details>
+<details class="guide"><summary>无法启动、读不到栏目或无法提案？</summary>
+<p>检查 <code>node -v</code> 与 mcp.js 路径。找不到 node 时，将 command 改为本机 Node 可执行文件的完整路径。服务由客户端以 stdio 启动，不要把网页地址填入命令。</p>
+<p>检查客户端与本地管理页是否使用同一系统用户和数据目录。默认本地只开放工作偏好与工作交接。只读模式不提供 propose_update。更新配置后重启服务，旧提案过期时重新读取卡片。</p></details></article>
+</div>
+<div class="localOnly">
 <h3>允许 AI 通过 MCP 读取哪些栏目？</h3>
 <p>勾选允许读取的栏目，点击「保存权限」，看到「已保存」后，下次调用就会生效。这里的设置独立于手动分享区。</p>
 <details class="guide"><summary>如何连接 AI 并验证权限？</summary>
@@ -67,7 +102,7 @@
 <p id="scope" role="status">正在加载权限…</p>
 <div class="actions"><button id="none">全部关闭</button><button id="defaults">恢复默认</button><button id="reload">重新加载权限</button><button class="primary" id="apply" disabled>保存权限</button></div>
 <article><b>保存后，下次调用生效</b><p>关闭栏目后，AI 无法再通过 MCP 读取该栏或提交新的修改建议。已发送的内容无法撤回。所有新提案仍需你审核。</p><p>这里控制 AI 可以获取的信息。是否记入长期记忆，取决于你使用的 AI 客户端。</p></article>
-</div>
+</div></div>
 </section>
 </main><output hidden></output>
 </body></html>
